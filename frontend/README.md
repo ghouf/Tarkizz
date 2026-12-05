@@ -9,7 +9,7 @@ From the Tarkizz repository root in PowerShell:
 ```powershell
 cd frontend
 if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
-npm.cmd install
+npm.cmd ci
 npm.cmd run dev
 ```
 
