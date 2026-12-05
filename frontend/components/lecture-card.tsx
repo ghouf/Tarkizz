@@ -2,11 +2,12 @@
 
 import { Download, FileText, ListChecks } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { DemoLecture } from "@/lib/demo-lectures";
+import { saveDemoQuiz, type DemoLecture } from "@/lib/demo-lectures";
 import { materialFields, quizPending, readApiData } from "@/lib/lectures";
+import { generateSessionQuiz } from "@/lib/session-quiz";
 import type { Lecture, LectureMaterial, QuizJob } from "@/lib/types";
 
-export type StoredLecture = Lecture & { files?: DemoLecture["files"] };
+export type StoredLecture = Lecture & { files?: DemoLecture["files"]; sessionId?: string };
 
 function downloadFile(file: File) {
   const url = URL.createObjectURL(file);
@@ -33,9 +34,11 @@ export function LectureCard({ lecture, path, demo }: { lecture: StoredLecture; p
   const [quiz, setQuiz] = useState(lecture.qcm);
   const [requesting, setRequesting] = useState(false);
   const [message, setMessage] = useState("");
+  const [sessionId, setSessionId] = useState(lecture.sessionId);
   const pending = quizPending(quiz);
   const quizLabel = requesting ? "Requesting…" : pending ? "Generating QCM…" : quiz?.status === "failed" ? "Retry QCM" : "Generate QCM";
-  const sourcesAvailable = lecture.materials.some(({ kind }) => kind === "coursePdf" || kind === "presentation");
+  const coursePdf = lecture.files?.find(({ kind }) => kind === "coursePdf")?.file;
+  const sourcesAvailable = demo ? Boolean(coursePdf) : lecture.materials.some(({ kind }) => kind === "coursePdf" || kind === "presentation");
   const apiPath = `/api${path}/lectures/${encodeURIComponent(lecture.id)}/qcm`;
 
   useEffect(() => {
@@ -56,15 +59,28 @@ export function LectureCard({ lecture, path, demo }: { lecture: StoredLecture; p
   }, [apiPath, demo, message, quiz]);
 
   async function generateQuiz() {
-    if (demo) {
-      setMessage("Connect the Tarkizz backend to generate a QCM from this lecture.");
-      return;
-    }
     setRequesting(true);
     setMessage("");
     try {
-      const response = await fetch(apiPath, { method: "POST", headers: { "X-Tarkizz-Request": "workspace" } });
-      setQuiz(await readApiData<QuizJob>(response));
+      if (demo && coursePdf) {
+        let currentSession = sessionId;
+        const result = await generateSessionQuiz(coursePdf, sessionId, async (id) => {
+          currentSession = id;
+          setSessionId(id);
+          await saveDemoQuiz(lecture.id, id, null);
+        });
+        setQuiz(result);
+        if (currentSession) {
+          try {
+            await saveDemoQuiz(lecture.id, currentSession, result);
+          } catch {
+            setMessage("The QCM was published, but the preview could not be saved in this browser.");
+          }
+        }
+      } else {
+        const response = await fetch(apiPath, { method: "POST", headers: { "X-Tarkizz-Request": "workspace" } });
+        setQuiz(await readApiData<QuizJob>(response));
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not request QCM generation.");
     } finally {
@@ -93,7 +109,8 @@ export function LectureCard({ lecture, path, demo }: { lecture: StoredLecture; p
           <li key={material.kind}><Material material={material} file={lecture.files?.find(({ kind }) => kind === material.kind)?.file} /></li>
         ))}
       </ul>
-      {!sourcesAvailable && <p className="file-hint">QCM generation requires a course PDF or presentation.</p>}
+      {!sourcesAvailable && <p className="file-hint">{demo ? "Attach a course PDF to generate a QCM." : "QCM generation requires a course PDF or presentation."}</p>}
+      {demo && sourcesAvailable && !quiz && <p className="file-hint">The backend sends the course PDF to OpenAI and publishes the QCM to a lecture session.</p>}
       {quiz?.status === "failed" && <p className="course-message error-message" role="status">{quiz.message}</p>}
       {message && (
         <div className="course-message">
@@ -104,6 +121,7 @@ export function LectureCard({ lecture, path, demo }: { lecture: StoredLecture; p
       {quiz?.status === "ready" && (
         <details className="quiz-preview">
           <summary><ListChecks size={18} aria-hidden="true" />View QCM · {quiz.questions.length} {quiz.questions.length === 1 ? "question" : "questions"}</summary>
+          {sessionId && <p className="file-hint">Published session <code>{sessionId}</code></p>}
           <ol>
             {quiz.questions.map((question) => (
               <li key={question.id}><strong>{question.prompt}</strong>

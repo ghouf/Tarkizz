@@ -1,5 +1,17 @@
 # Teacher workspace API
 
+## Connected session QCM backend
+
+With `TARKIZZ_API_BASE_URL` blank, lectures are saved in the current browser and **Generate QCM** uses the session API already implemented in the Python backend. The Next.js server uses `TARKIZZ_QCM_API_BASE_URL` or defaults to `http://127.0.0.1:8000`. The Python backend needs `OPENAI_API_KEY`. See [the backend API](../../backend/apis/README.md#generate-a-quiz-from-professor-pdfs) and [runtime setup](../../backend/runtime/README.md).
+
+1. `POST /sessions` with `{}` creates a session for the lecture. The browser saves its ID for retries.
+2. `POST /sessions/{sessionId}/quiz` sends the saved course PDF as multipart field `pdfs`. The complete request must fit within 16 MiB. The backend returns `201` with `{ sessionId, quizId, questionCount }` and publishes the QCM to that session.
+3. `GET /sessions/{sessionId}/quiz` retrieves the published questions and choices for preview. The backend retains the answer key.
+
+PPTX, TD, and TP files remain lecture attachments. The existing session generator accepts PDFs. The contract below applies when a separate workspace backend is configured.
+
+## Workspace backend contract
+
 The types used by the Next.js teacher workspace are in [lib/types.ts](../lib/types.ts). Implement the routes below and set `TARKIZZ_API_BASE_URL` in `.env.local` to the backend prefix, for example `http://127.0.0.1:8000/api/v1`. Restart Next.js after changing the environment. Requests run on the Next.js server and send `Accept: application/json`. Leave the value blank to use sample classes and modules, with lecture uploads saved in the browser.
 
 GET requests have no request body or query parameters. Use JSON in a `{ "data": ... }` envelope for successful responses and an empty array for a list with no records. Use stable IDs throughout.

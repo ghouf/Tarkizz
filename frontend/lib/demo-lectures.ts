@@ -1,7 +1,8 @@
-import type { Lecture, MaterialKind } from "./types";
+import type { Lecture, MaterialKind, QuizJob } from "./types";
 
 export type DemoLecture = Lecture & {
   moduleKey: string;
+  sessionId?: string;
   files: { kind: MaterialKind; file: File }[];
 };
 
@@ -41,4 +42,18 @@ export async function loadDemoLectures(moduleKey: string): Promise<DemoLecture[]
 
 export async function saveDemoLecture(lecture: DemoLecture) {
   await transact("readwrite", (store) => store.add(lecture));
+}
+
+export async function saveDemoQuiz(lectureId: string, sessionId: string, qcm: QuizJob | null) {
+  await transact("readwrite", (store) => {
+    const request = store.get(lectureId);
+    request.onsuccess = () => {
+      if (!request.result) {
+        store.transaction.abort();
+        return;
+      }
+      store.put({ ...request.result, sessionId, qcm });
+    };
+    return request;
+  });
 }

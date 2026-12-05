@@ -48,7 +48,7 @@ export type QuizQuestion = {
   id: string;
   prompt: string;
   choices: { id: string; text: string }[];
-  correctChoiceId: string;
+  correctChoiceId?: string;
 };
 
 export type QuizJob =
