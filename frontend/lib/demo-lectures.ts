@@ -1,0 +1,44 @@
+import type { Lecture, MaterialKind } from "./types";
+
+export type DemoLecture = Lecture & {
+  moduleKey: string;
+  files: { kind: MaterialKind; file: File }[];
+};
+
+function openDatabase(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("tarkizz-coursework", 1);
+    request.onupgradeneeded = () => {
+      const store = request.result.createObjectStore("lectures", { keyPath: "id" });
+      store.createIndex("moduleKey", "moduleKey");
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function transact<T>(
+  mode: IDBTransactionMode,
+  operation: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  const database = await openDatabase();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const transaction = database.transaction("lectures", mode);
+      const request = operation(transaction.objectStore("lectures"));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(request.error ?? transaction.error);
+    });
+  } finally {
+    database.close();
+  }
+}
+
+export async function loadDemoLectures(moduleKey: string): Promise<DemoLecture[]> {
+  const lectures: DemoLecture[] = await transact("readonly", (store) => store.index("moduleKey").getAll(moduleKey));
+  return lectures.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function saveDemoLecture(lecture: DemoLecture) {
+  await transact("readwrite", (store) => store.add(lecture));
+}

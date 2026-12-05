@@ -1,7 +1,8 @@
-import { classrooms, students, teacher } from "./demo";
-import type { ClassDetail, Classroom, Student, Teacher } from "./types";
+import { classrooms, courseModules, students, teacher } from "./demo";
+import { moduleCollectionPath, modulePath } from "./lectures";
+import type { ClassDetail, Classroom, CourseModule, ModuleDetail, Student, Teacher } from "./types";
 
-const baseUrl = process.env.TARKIZZ_API_BASE_URL?.trim().replace(/\/+$/, "");
+export const baseUrl = process.env.TARKIZZ_API_BASE_URL?.trim().replace(/\/+$/, "");
 
 function read<T>(path: string): Promise<T>;
 function read<T>(path: string, classroomLookup: true): Promise<T | null>;
@@ -28,4 +29,15 @@ export async function getClassroom(id: string): Promise<ClassDetail | null> {
   if (baseUrl) return read<ClassDetail>(`/classes/${encodeURIComponent(id)}`, true);
   const classroom = classrooms.find((entry) => entry.id === id);
   return classroom ? { classroom, students: students.filter((student) => student.classroomIds.includes(id)) } : null;
+}
+
+export async function getModules(classId: string) {
+  if (baseUrl) return read<CourseModule[]>(moduleCollectionPath(classId));
+  return Object.hasOwn(courseModules, classId) ? courseModules[classId] : [];
+}
+
+export async function getModule(classId: string, moduleId: string): Promise<ModuleDetail | null> {
+  if (baseUrl) return read<ModuleDetail>(modulePath(classId, moduleId), true);
+  const module = (await getModules(classId)).find((entry) => entry.id === moduleId);
+  return module ? { module, lectures: [] } : null;
 }

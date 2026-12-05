@@ -1,4 +1,4 @@
-import type { Classroom, Student, Teacher } from "./types";
+import type { Classroom, CourseModule, Student, Teacher } from "./types";
 
 export const teacher: Teacher = {
   id: "demo-teacher",
@@ -39,3 +39,38 @@ export const students: Student[] = classrooms.flatMap((classroom, classIndex) =>
     };
   });
 });
+
+const artificialIntelligence: CourseModule = {
+  id: "artificial-intelligence",
+  title: "Artificial Intelligence",
+  description: "Explore search, reasoning, and the way intelligent systems make decisions.",
+  theme: "green",
+};
+
+const machineLearning: CourseModule = {
+  id: "machine-learning",
+  title: "Machine Learning",
+  description: "Train and evaluate models through worked examples and practical labs.",
+  theme: "blue",
+};
+
+export const courseModules: Record<string, CourseModule[]> = {
+  "api-1": [
+    artificialIntelligence,
+    machineLearning,
+    { id: "programming", title: "Programming Foundations", description: "Build programs with control flow, functions, and reusable code.", theme: "purple" },
+    { id: "algorithms", title: "Algorithms", description: "Design, compare, and analyze approaches to solving problems.", theme: "amber" },
+  ],
+  "api-2": [
+    machineLearning,
+    { id: "data-structures", title: "Data Structures", description: "Work with stacks, queues, trees, and graphs.", theme: "purple" },
+  ],
+  "gi-1": [
+    { id: "web-development", title: "Web Development", description: "Build accessible sites with HTML, CSS, and JavaScript.", theme: "blue" },
+    { id: "web-apis", title: "Web APIs", description: "Design HTTP interfaces and connect them to frontend applications.", theme: "green" },
+  ],
+  "gi-2": [
+    { id: "databases", title: "Database Systems", description: "Model relational data and write and optimize SQL queries.", theme: "amber" },
+    artificialIntelligence,
+  ],
+};

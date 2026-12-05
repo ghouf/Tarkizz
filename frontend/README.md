@@ -1,6 +1,6 @@
 # Tarkizz frontend
 
-The Next.js teacher workspace opens on **My classes**. Use the sidebar to see the dashboard or browse students. Open a class card to see its recurring meeting and roster. The account button shows the current teacher’s profile.
+The Next.js teacher workspace opens on **My classes**. Open a class card and choose a module to add lectures with a course PDF, PPTX slides, TD worksheet, or TP lab. The class page also shows its meeting and roster. The QCM action requests generation from the backend using the saved course PDF or presentation.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Open http://localhost:3000. The environment file is optional in demo mode. With the example configuration the app uses fictional class, teacher, and student data.
+Open http://localhost:3000. The environment file is optional in demo mode. With the example configuration, Tarkizz uses fictional class, module, teacher, and student data and saves demo lectures and their files in the current browser. Connect the backend to store lectures on the server and generate QCMs.
 
 ```powershell
 npm.cmd run typecheck

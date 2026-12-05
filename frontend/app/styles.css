@@ -119,6 +119,70 @@ td { color: var(--muted); }
 .empty p { color: var(--muted); }
 .button { padding: 9px 12px; border: 0; border-radius: 7px; background: var(--green); color: white; font-size: 14px; font-weight: 650; }
 
+.section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
+.section-heading h2 { font-size: 24px; letter-spacing: -.04em; }
+.section-heading p, .section-heading > span { color: var(--muted); font-size: 13px; }
+.course-section { margin: 28px 0; }
+.module-cover { min-height: 154px; }
+.module-cover > svg { color: var(--art); }
+.module-cover h3 { margin: 9px 0 0; font-size: 24px; letter-spacing: -.04em; line-height: 1.12; }
+.module-cover p { max-width: 34ch; line-height: 1.4; }
+.lecture-heading { margin-bottom: 16px; }
+.lecture-heading p { margin-top: 4px; }
+.icon-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.button:hover:not(:disabled) { background: #174632; }
+.button:disabled, .secondary-button:disabled, .quiet-icon:disabled { opacity: .62; cursor: default; }
+.secondary-button { border: 1px solid var(--line); border-radius: 8px; font-size: 13px; font-weight: 700; padding: 8px 11px; color: var(--green); background: var(--surface); }
+.secondary-button:hover:not(:disabled), .quiet-icon:hover:not(:disabled) { background: var(--green-soft); }
+.lecture-empty { padding: 58px 16px; background: var(--surface); }
+.lecture-empty svg { color: var(--green); }
+.lecture-empty h3 { margin: 0; font-size: 20px; }
+.lecture-list { display: grid; gap: 14px; }
+.lecture-card { display: grid; gap: 13px; padding: 19px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); min-width: 0; }
+.lecture-card-header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 10px; }
+.lecture-card-header h3 { margin: 0 0 4px; font-size: 20px; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.lecture-card-header p, .lecture-description, .file-hint { color: var(--muted); font-size: 13px; }
+.lecture-description { white-space: pre-wrap; overflow-wrap: anywhere; }
+.lecture-files { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 0; padding: 0; list-style: none; }
+.lecture-file { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; place-items: center start; width: 100%; gap: 9px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--background); text-align: left; color: var(--green); }
+a.lecture-file:hover, button.lecture-file:hover { background: var(--green-soft); }
+.lecture-file small, .lecture-file strong { display: block; }
+.lecture-file small { color: var(--muted); font-size: 11px; }
+.lecture-file strong { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.course-message { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 9px 12px; border-radius: 8px; background: var(--green-soft); font-size: 13px; }
+.error-message { color: #8e3225; background: #fff1eb; }
+.quiz-preview { border-top: 1px solid var(--line); padding-top: 11px; }
+.quiz-preview summary { display: flex; align-items: center; gap: 8px; cursor: pointer; width: fit-content; color: var(--green); font-size: 14px; font-weight: 700; }
+.quiz-preview summary::after { content: "+"; }
+.quiz-preview[open] summary::after { content: "−"; }
+.quiz-preview ol { margin: 12px 0 0; padding-left: 22px; }
+.quiz-preview ul { margin: 4px 0 10px; padding-left: 16px; }
+.quiz-preview li { padding-block: 3px; font-size: 14px; }
+.correct-choice { display: inline-block; margin-left: 7px; padding: 2px 5px; background: var(--green-soft); color: var(--green); border-radius: 4px; font-size: 11px; }
+.lecture-dialog { inset: 0; width: min(620px, calc(100% - 30px)); max-height: min(90dvh, 810px); padding: 0; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 17px; box-shadow: 0 20px 90px #132a2540; }
+.lecture-dialog::backdrop { background: #17282175; }
+.dialog-heading, .lecture-form { padding: 19px 22px; }
+.dialog-heading { display: flex; justify-content: space-between; align-items: start; gap: 12px; border-bottom: 1px solid var(--line); }
+.dialog-heading h2 { font-size: 24px; letter-spacing: -.04em; }
+.dialog-heading p { margin-top: 5px; color: var(--muted); font-size: 14px; }
+.quiet-icon { display: grid; place-items: center; background: transparent; border: 0; width: 33px; height: 33px; border-radius: 8px; color: var(--muted); }
+.lecture-form { display: grid; gap: 14px; font-size: 14px; }
+.lecture-form-fields { display: grid; gap: 14px; }
+.lecture-form-fields > label, .file-field { display: block; font-weight: 650; }
+.lecture-form-fields > label span { color: var(--muted); font-weight: 400; }
+.lecture-form input:not([type="file"]), .lecture-form textarea { display: block; width: 100%; margin-top: 6px; padding: 9px 10px; font: inherit; font-weight: 400; border: 1px solid var(--line); border-radius: 8px; background: var(--background); color: var(--ink); }
+.lecture-form textarea { resize: vertical; min-height: 72px; }
+.lecture-form fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+.lecture-form legend { padding: 0; font-weight: 730; }
+.file-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.file-field { min-width: 0; padding: 9px; border: 1px solid var(--line); border-radius: 9px; }
+.file-field > span { display: flex; align-items: center; gap: 6px; }
+.file-field svg { color: var(--green); }
+.file-field small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+.file-field input { width: 100%; min-width: 0; margin-top: 7px; font-size: 12px; font-weight: 400; cursor: pointer; }
+.file-field input::file-selector-button { margin-right: 4px; padding: 4px 6px; color: var(--green); background: var(--green-soft); border: 0; border-radius: 4px; font: inherit; cursor: pointer; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 7px; }
+
 @media (max-width: 960px) {
   :root { --sidebar-width: 182px; }
   .content { padding-inline: 24px; }
@@ -146,6 +210,7 @@ td { color: var(--muted); }
 @media (max-width: 460px) {
   .class-grid { grid-template-columns: 1fr; }
   .summary-grid { grid-template-columns: 1fr; }
+  .file-grid, .lecture-files { grid-template-columns: 1fr; }
   .search input { width: 142px; }
   .schedule-row { gap: 7px; }
 }
