@@ -1,6 +1,6 @@
 # Tarkizz frontend
 
-The Next.js teacher workspace opens on **My classes**. Open a class card and choose a module to add lectures with a course PDF, PPTX slides, TD worksheet, or TP lab. The class page also shows its meeting and roster. In the local workspace, **Generate QCM** publishes a quiz from the saved course PDF through the Python backend.
+The Next.js teacher workspace opens on **My classes**. Open a class card and choose a module to add lectures with a course PDF, PPTX slides, TD worksheet, or TP lab. In the local workspace, **Generate QCM** uses the course PDF and readable presentation text, then opens the published quiz. Reopen it with **View QCM** on the lecture or under **Published QCMs** on the Dashboard.
 
 ## Run locally
 

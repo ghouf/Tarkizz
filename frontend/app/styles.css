@@ -151,10 +151,9 @@ a.lecture-file:hover, button.lecture-file:hover { background: var(--green-soft);
 .lecture-file strong { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
 .course-message { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 9px 12px; border-radius: 8px; background: var(--green-soft); font-size: 13px; }
 .error-message { color: #8e3225; background: #fff1eb; }
-.quiz-preview { border-top: 1px solid var(--line); padding-top: 11px; }
-.quiz-preview summary { display: flex; align-items: center; gap: 8px; cursor: pointer; width: fit-content; color: var(--green); font-size: 14px; font-weight: 700; }
-.quiz-preview summary::after { content: "+"; }
-.quiz-preview[open] summary::after { content: "−"; }
+.quiz-dashboard-row { grid-template-columns: minmax(0, 1fr) auto; }
+.quiz-dashboard-row strong, .quiz-preview { overflow-wrap: anywhere; }
+.quiz-preview { padding: 16px 22px 22px; }
 .quiz-preview ol { margin: 12px 0 0; padding-left: 22px; }
 .quiz-preview ul { margin: 4px 0 10px; padding-left: 16px; }
 .quiz-preview li { padding-block: 3px; font-size: 14px; }

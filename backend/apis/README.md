@@ -72,15 +72,16 @@ Every transition is stored, including revisits.
 
 The session code is configured with the `TARKIZ_SESSION_CODE` environment variable. Check-in returns `503` until a code is configured. A student can check in once per session.
 
-## Generate a quiz from professor PDFs
+## Generate a quiz from lecture materials
 
 `POST /sessions/{sessionId}/quiz`
 
-Send one to five PDFs as repeated `pdfs` fields, with a total request limit of 16 MiB. The URL supplies the session ID. Anyone who can reach the backend can upload PDFs and trigger a quiz generation request.
+Send up to five PDFs as repeated `pdfs` fields and up to one PPTX in the `presentation` field. Include at least one file. The total multipart request limit is 16 MiB. The URL supplies the session ID. Anyone who can reach the backend can upload course materials and trigger a quiz generation request.
 
 ```javascript
 const form = new FormData();
 for (const file of selectedPdfs) form.append("pdfs", file);
+if (presentation) form.append("presentation", presentation);
 const response = await fetch(`${apiBase}/sessions/${encodeURIComponent(sessionId)}/quiz`, {
   method: "POST",
   body: form,
@@ -89,7 +90,7 @@ const result = await response.json();
 if (!response.ok) throw new Error(result.error);
 ```
 
-Let the browser set the multipart `Content-Type` header. The backend sends the course PDFs to OpenAI using `OPENAI_API_KEY` and defaults to `gpt-4.1-mini`. An optional `TARKIZ_QUIZ_MODEL` override must support PDF inputs and structured outputs. Student answers are graded locally. Set the key in the project `.env` file or the backend environment. [Runtime setup](../runtime/README.md) · [OpenAI file inputs](https://developers.openai.com/api/docs/guides/file-inputs) · [Structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+Let the browser set the multipart `Content-Type` header. The backend sends the course PDFs and extracted PPTX slide text to OpenAI in one generation request when both are supplied. The PPTX input covers readable slide text. Export image-only slides to PDF to include them. The backend uses `OPENAI_API_KEY` and defaults to `gpt-4.1-mini`. An optional `TARKIZ_QUIZ_MODEL` override must support PDF inputs and structured outputs. Student answers are graded locally. [Runtime setup](../runtime/README.md) · [OpenAI file inputs](https://developers.openai.com/api/docs/guides/file-inputs) · [Structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
 
 Success returns `201` with `sessionId`, `quizId`, and `questionCount` (20 multiple-choice questions on the key course topics). Each successful upload publishes a new version for the session. A missing API key returns `503`, and a provider failure returns `502`.
 

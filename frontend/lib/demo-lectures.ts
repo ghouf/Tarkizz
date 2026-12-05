@@ -1,8 +1,10 @@
 import type { Lecture, MaterialKind, QuizJob } from "./types";
+import { hasOutdatedQuizSources, sessionQuizSourceVersion } from "./session-quiz";
 
 export type DemoLecture = Lecture & {
   moduleKey: string;
   sessionId?: string;
+  qcmSourceVersion?: number;
   files: { kind: MaterialKind; file: File }[];
 };
 
@@ -40,6 +42,13 @@ export async function loadDemoLectures(moduleKey: string): Promise<DemoLecture[]
   return lectures.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+export async function loadDemoQuizzes() {
+  const lectures: DemoLecture[] = await transact("readonly", (store) => store.getAll());
+  return lectures.flatMap(({ id, title, qcm, sessionId, createdAt, ...lecture }) =>
+    qcm?.status === "ready" && !hasOutdatedQuizSources(lecture) ? [{ id, title, qcm, sessionId, createdAt }] : [],
+  ).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 export async function saveDemoLecture(lecture: DemoLecture) {
   await transact("readwrite", (store) => store.add(lecture));
 }
@@ -52,7 +61,7 @@ export async function saveDemoQuiz(lectureId: string, sessionId: string, qcm: Qu
         store.transaction.abort();
         return;
       }
-      store.put({ ...request.result, sessionId, qcm });
+      store.put({ ...request.result, sessionId, qcm, qcmSourceVersion: sessionQuizSourceVersion });
     };
     return request;
   });

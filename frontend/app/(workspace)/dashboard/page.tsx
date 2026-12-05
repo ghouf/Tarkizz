@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, CalendarDays, Users } from "lucide-react";
-import { getClassrooms, getStudents } from "@/lib/data";
+import { baseUrl, getClassrooms, getStudents } from "@/lib/data";
 import { meetingLabel } from "@/lib/format";
+import { DashboardQuizzes } from "@/components/dashboard-quizzes";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -31,6 +32,7 @@ export default async function DashboardPage() {
           </Link>
         )) : <p>No recurring meetings for your active classes.</p>}
       </section>
+      {!baseUrl && <DashboardQuizzes />}
     </>
   );
 }

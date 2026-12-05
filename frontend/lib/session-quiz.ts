@@ -1,13 +1,24 @@
 import { readApiData } from "./lectures";
-import type { QuizJob } from "./types";
+import type { Lecture, QuizJob } from "./types";
 
 export const maxSessionQuizBytes = 16 * 1024 * 1024;
+export const sessionQuizSourceVersion = 2;
 const uploadAllowance = 16 * 1024;
 
-export function sessionQuizFileError(file: File) {
-  if (!file.name.toLowerCase().endsWith(".pdf") || !file.size) return "Choose a non-empty course PDF.";
-  if (file.size > maxSessionQuizBytes - uploadAllowance) return "Choose a smaller course PDF. The full QCM upload must fit within 16 MiB.";
+type SessionQuizSources = { coursePdf?: File; presentation?: File };
+
+export function sessionQuizSourceError({ coursePdf, presentation }: SessionQuizSources) {
+  if (!coursePdf && !presentation) return "Attach a course PDF or a PPTX presentation.";
+  if (coursePdf && (!coursePdf.name.toLowerCase().endsWith(".pdf") || !coursePdf.size)) return "Choose a non-empty course PDF.";
+  if (presentation && (!presentation.name.toLowerCase().endsWith(".pptx") || !presentation.size)) return "Choose a non-empty PPTX presentation.";
+  if ((coursePdf?.size ?? 0) + (presentation?.size ?? 0) > maxSessionQuizBytes - uploadAllowance) {
+    return "Choose smaller files. The combined QCM upload must fit within 16 MiB.";
+  }
   return null;
+}
+
+export function hasOutdatedQuizSources(lecture: Pick<Lecture, "materials"> & { qcmSourceVersion?: number }) {
+  return lecture.qcmSourceVersion !== sessionQuizSourceVersion && lecture.materials.some(({ kind }) => kind === "presentation");
 }
 
 type SessionQuiz = {
@@ -16,11 +27,11 @@ type SessionQuiz = {
 };
 
 export async function generateSessionQuiz(
-  pdf: File,
+  sources: SessionQuizSources,
   sessionId: string | undefined,
   onSession: (id: string) => Promise<void>,
 ): Promise<Extract<QuizJob, { status: "ready" }>> {
-  const error = sessionQuizFileError(pdf);
+  const error = sessionQuizSourceError(sources);
   if (error) throw new Error(error);
 
   const headers = { "X-Tarkizz-Request": "workspace" };
@@ -36,7 +47,8 @@ export async function generateSessionQuiz(
 
   if (!quiz?.quizId || quiz.quizId === "qcm-01") {
     const body = new FormData();
-    body.append("pdfs", pdf);
+    if (sources.coursePdf) body.append("pdfs", sources.coursePdf);
+    if (sources.presentation) body.append("presentation", sources.presentation);
     const generated = await readApiData<{ quizId: string }>(await fetch(url, { method: "POST", headers, body }));
     quiz = await readQuiz();
     if (quiz.quizId !== generated.quizId) throw new Error("The published QCM changed. Open the latest quiz again.");

@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 
 from .camera_events import create_camera_event
 from .check_ins import create_check_in
+from .presentation_text import extract_presentation_text
 from .quiz_generation import MAX_PDF_COUNT, QuizGenerationError, generate_quiz
 from .quiz_submissions import get_session_quiz, submit_quiz
 from .runtime.config import HOST, MAX_QUIZ_UPLOAD_BYTES, MAX_REQUEST_BYTES, PORT
@@ -57,9 +58,9 @@ class RequestHandler(BaseHTTPRequestHandler):
             raise ValueError("request body must be a JSON object")
         return payload
 
-    def read_quiz_pdfs(self):
+    def read_quiz_materials(self):
         if self.headers.get_content_type() != "multipart/form-data":
-            raise ValueError("upload PDFs as multipart/form-data")
+            raise ValueError("upload the course materials as multipart/form-data")
 
         content_type = self.headers["Content-Type"]
         if "\r" in content_type or "\n" in content_type:
@@ -71,18 +72,22 @@ class RequestHandler(BaseHTTPRequestHandler):
             raise ValueError("invalid multipart upload")
 
         pdfs = []
+        presentation = None
         for part in upload.iter_parts():
-            if (part.get_content_disposition() != "form-data"
-                    or part.get_param("name", header="content-disposition") != "pdfs"
-                    or not part.get_filename()):
-                raise ValueError("use the pdfs form field for each file")
+            filename = part.get_filename()
+            if part.defects or part.get_content_disposition() != "form-data" or not filename:
+                raise ValueError("send each course material as a named file")
+            field = part.get_param("name", header="content-disposition")
             data = part.get_payload(decode=True)
-            if part.defects or not data or not data.startswith(b"%PDF-"):
-                raise ValueError("each uploaded file must be a PDF")
-            pdfs.append(data)
-        if not 1 <= len(pdfs) <= MAX_PDF_COUNT:
-            raise ValueError(f"upload between 1 and {MAX_PDF_COUNT} PDFs")
-        return pdfs
+            if field == "pdfs" and data and data.startswith(b"%PDF-"):
+                pdfs.append(data)
+            elif field == "presentation" and data and filename.lower().endswith(".pptx") and presentation is None:
+                presentation = data
+            else:
+                raise ValueError("use pdfs for course PDFs and presentation for one PPTX")
+        if len(pdfs) > MAX_PDF_COUNT or (not pdfs and presentation is None):
+            raise ValueError(f"upload course material using up to {MAX_PDF_COUNT} PDFs and one PPTX")
+        return pdfs, extract_presentation_text(presentation) if presentation is not None else None
 
     def do_OPTIONS(self):
         self.send_json(204, {})
@@ -129,7 +134,8 @@ class RequestHandler(BaseHTTPRequestHandler):
         session_id, resource = match.groups()
         try:
             if resource == "quiz":
-                self.send_json(201, generate_quiz(session_id, self.read_quiz_pdfs()))
+                pdfs, slide_text = self.read_quiz_materials()
+                self.send_json(201, generate_quiz(session_id, pdfs, slide_text))
                 return
             payload = self.read_json()
             handlers = {"camera-events": create_camera_event, "slide-events": create_slide_change,

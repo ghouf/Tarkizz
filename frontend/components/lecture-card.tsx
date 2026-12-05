@@ -4,10 +4,11 @@ import { Download, FileText, ListChecks } from "lucide-react";
 import { useEffect, useState } from "react";
 import { saveDemoQuiz, type DemoLecture } from "@/lib/demo-lectures";
 import { materialFields, quizPending, readApiData } from "@/lib/lectures";
-import { generateSessionQuiz } from "@/lib/session-quiz";
+import { generateSessionQuiz, hasOutdatedQuizSources } from "@/lib/session-quiz";
 import type { Lecture, LectureMaterial, QuizJob } from "@/lib/types";
+import { QuizDialog } from "./quiz-dialog";
 
-export type StoredLecture = Lecture & { files?: DemoLecture["files"]; sessionId?: string };
+export type StoredLecture = Lecture & Partial<Pick<DemoLecture, "files" | "sessionId" | "qcmSourceVersion">>;
 
 function downloadFile(file: File) {
   const url = URL.createObjectURL(file);
@@ -31,14 +32,18 @@ function Material({ material, file }: { material: LectureMaterial; file?: File }
 }
 
 export function LectureCard({ lecture, path, demo }: { lecture: StoredLecture; path: string; demo: boolean }) {
-  const [quiz, setQuiz] = useState(lecture.qcm);
+  const needsRegeneration = demo && hasOutdatedQuizSources(lecture);
+  const [quiz, setQuiz] = useState(needsRegeneration ? null : lecture.qcm);
   const [requesting, setRequesting] = useState(false);
   const [message, setMessage] = useState("");
-  const [sessionId, setSessionId] = useState(lecture.sessionId);
+  const [sessionId, setSessionId] = useState(needsRegeneration ? undefined : lecture.sessionId);
+  const [viewQuiz, setViewQuiz] = useState(false);
   const pending = quizPending(quiz);
-  const quizLabel = requesting ? "Requesting…" : pending ? "Generating QCM…" : quiz?.status === "failed" ? "Retry QCM" : "Generate QCM";
+  const quizLabel = quiz?.status === "ready" ? "View QCM" : requesting || pending ? "Generating QCM…" :
+    quiz?.status === "failed" ? "Retry QCM" : needsRegeneration && lecture.qcm ? "Regenerate QCM" : "Generate QCM";
   const coursePdf = lecture.files?.find(({ kind }) => kind === "coursePdf")?.file;
-  const sourcesAvailable = demo ? Boolean(coursePdf) : lecture.materials.some(({ kind }) => kind === "coursePdf" || kind === "presentation");
+  const presentation = lecture.files?.find(({ kind }) => kind === "presentation")?.file;
+  const sourcesAvailable = demo ? Boolean(coursePdf || presentation) : lecture.materials.some(({ kind }) => kind === "coursePdf" || kind === "presentation");
   const apiPath = `/api${path}/lectures/${encodeURIComponent(lecture.id)}/qcm`;
 
   useEffect(() => {
@@ -59,12 +64,17 @@ export function LectureCard({ lecture, path, demo }: { lecture: StoredLecture; p
   }, [apiPath, demo, message, quiz]);
 
   async function generateQuiz() {
+    if (quiz?.status === "ready") {
+      setViewQuiz(true);
+      return;
+    }
+    setViewQuiz(true);
     setRequesting(true);
     setMessage("");
     try {
-      if (demo && coursePdf) {
+      if (demo) {
         let currentSession = sessionId;
-        const result = await generateSessionQuiz(coursePdf, sessionId, async (id) => {
+        const result = await generateSessionQuiz({ coursePdf, presentation }, sessionId, async (id) => {
           currentSession = id;
           setSessionId(id);
           await saveDemoQuiz(lecture.id, id, null);
@@ -82,6 +92,7 @@ export function LectureCard({ lecture, path, demo }: { lecture: StoredLecture; p
         setQuiz(await readApiData<QuizJob>(response));
       }
     } catch (error) {
+      setViewQuiz(false);
       setMessage(error instanceof Error ? error.message : "Could not request QCM generation.");
     } finally {
       setRequesting(false);
@@ -96,12 +107,10 @@ export function LectureCard({ lecture, path, demo }: { lecture: StoredLecture; p
           <p><time dateTime={lecture.createdAt}>{new Date(lecture.createdAt).toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "UTC" })}</time>
             {" · "}{lecture.materials.length} {lecture.materials.length === 1 ? "file" : "files"}</p>
         </div>
-        {quiz?.status !== "ready" && (
-          <button type="button" className="secondary-button icon-button" aria-label={`${quizLabel} for ${lecture.title}`}
-            onClick={generateQuiz} disabled={!sourcesAvailable || pending || requesting}>
-            <ListChecks size={17} aria-hidden="true" />{quizLabel}
-          </button>
-        )}
+        <button type="button" className="secondary-button icon-button" aria-label={`${quizLabel} for ${lecture.title}`}
+          onClick={generateQuiz} disabled={quiz?.status !== "ready" && (!sourcesAvailable || pending || requesting)}>
+          <ListChecks size={17} aria-hidden="true" />{quizLabel}
+        </button>
       </div>
       {lecture.description && <p className="lecture-description">{lecture.description}</p>}
       <ul className="lecture-files" aria-label="Lecture files">
@@ -109,8 +118,8 @@ export function LectureCard({ lecture, path, demo }: { lecture: StoredLecture; p
           <li key={material.kind}><Material material={material} file={lecture.files?.find(({ kind }) => kind === material.kind)?.file} /></li>
         ))}
       </ul>
-      {!sourcesAvailable && <p className="file-hint">{demo ? "Attach a course PDF to generate a QCM." : "QCM generation requires a course PDF or presentation."}</p>}
-      {demo && sourcesAvailable && !quiz && <p className="file-hint">The backend sends the course PDF to OpenAI and publishes the QCM to a lecture session.</p>}
+      {!sourcesAvailable && !quiz && <p className="file-hint">Attach a course PDF or PPTX presentation to generate a QCM.</p>}
+      {demo && sourcesAvailable && !quiz && <p className="file-hint">The backend sends the attached course materials to OpenAI and publishes the QCM to a lecture session.</p>}
       {quiz?.status === "failed" && <p className="course-message error-message" role="status">{quiz.message}</p>}
       {message && (
         <div className="course-message">
@@ -118,21 +127,7 @@ export function LectureCard({ lecture, path, demo }: { lecture: StoredLecture; p
           {pending && <button type="button" className="secondary-button" onClick={() => setMessage("")}>Check status</button>}
         </div>
       )}
-      {quiz?.status === "ready" && (
-        <details className="quiz-preview">
-          <summary><ListChecks size={18} aria-hidden="true" />View QCM · {quiz.questions.length} {quiz.questions.length === 1 ? "question" : "questions"}</summary>
-          {sessionId && <p className="file-hint">Published session <code>{sessionId}</code></p>}
-          <ol>
-            {quiz.questions.map((question) => (
-              <li key={question.id}><strong>{question.prompt}</strong>
-                <ul>{question.choices.map((choice) => (
-                  <li key={choice.id}>{choice.text}{choice.id === question.correctChoiceId && <span className="correct-choice">Correct answer</span>}</li>
-                ))}</ul>
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
+      {viewQuiz && quiz?.status === "ready" && <QuizDialog title={lecture.title} quiz={quiz} sessionId={sessionId} onClose={() => setViewQuiz(false)} />}
     </article>
   );
 }

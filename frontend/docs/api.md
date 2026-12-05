@@ -2,13 +2,13 @@
 
 ## Connected session QCM backend
 
-With `TARKIZZ_API_BASE_URL` blank, lectures are saved in the current browser and **Generate QCM** uses the session API already implemented in the Python backend. The Next.js server uses `TARKIZZ_QCM_API_BASE_URL` or defaults to `http://127.0.0.1:8000`. The Python backend needs `OPENAI_API_KEY`. See [the backend API](../../backend/apis/README.md#generate-a-quiz-from-professor-pdfs) and [runtime setup](../../backend/runtime/README.md).
+With `TARKIZZ_API_BASE_URL` blank, lectures are saved in the current browser and **Generate QCM** uses the Python session API. The Next.js server uses `TARKIZZ_QCM_API_BASE_URL` or defaults to `http://127.0.0.1:8000`. The Python backend needs `OPENAI_API_KEY`. See [the backend API](../../backend/apis/README.md#generate-a-quiz-from-lecture-materials) and [runtime setup](../../backend/runtime/README.md).
 
 1. `POST /sessions` with `{}` creates a session for the lecture. The browser saves its ID for retries.
-2. `POST /sessions/{sessionId}/quiz` sends the saved course PDF as multipart field `pdfs`. The complete request must fit within 16 MiB. The backend returns `201` with `{ sessionId, quizId, questionCount }` and publishes the QCM to that session.
-3. `GET /sessions/{sessionId}/quiz` retrieves the published questions and choices for preview. The backend retains the answer key.
+2. `POST /sessions/{sessionId}/quiz` sends the saved course PDF as multipart field `pdfs` and the saved PPTX as `presentation`, when attached. The backend combines PDF input and readable slide text. Either file can be used on its own. The complete request must fit within 16 MiB. The backend returns `201` with `{ sessionId, quizId, questionCount }` and publishes the QCM to that session.
+3. `GET /sessions/{sessionId}/quiz` retrieves the published questions and choices. They open immediately after generation and from **View QCM** in the lecture or Dashboard. The backend retains the answer key.
 
-PPTX, TD, and TP files remain lecture attachments. The existing session generator accepts PDFs. The contract below applies when a separate workspace backend is configured.
+TD and TP files remain lecture attachments. Regenerate a QCM created before PPTX support to include that lecture’s presentation. The contract below applies when a separate workspace backend is configured.
 
 ## Workspace backend contract
 
