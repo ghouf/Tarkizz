@@ -1,15 +1,27 @@
-"""Quiz question and server-side grading logic. Question data is not bundled."""
+"""Read published quizzes and return topic feedback from graded submissions."""
 
 import json
+from contextlib import closing
 from datetime import datetime, timezone
 
 from .runtime.storage import connect
-from .sessions import require_student_check_in
 from .validation import required_text, validate_shared_session
+
+LEGACY_QUIZ_ID = "qcm-01"
+
+
+def get_session_quiz(session_id):
+    with closing(connect()) as db:
+        latest = db.execute(
+            "SELECT quiz_id FROM session_quizzes WHERE session_id=? ORDER BY id DESC LIMIT 1", (session_id,),
+        ).fetchone()
+    quiz_id = latest["quiz_id"] if latest else LEGACY_QUIZ_ID
+    questions = get_quiz(quiz_id)
+    return {"sessionId": session_id, "quizId": quiz_id if questions else None, "questions": questions}
 
 
 def get_quiz(quiz_id):
-    with connect() as db:
+    with closing(connect()) as db:
         rows = db.execute(
             "SELECT question_id,prompt,choices_json,topic,slide_id FROM quiz_questions "
             "WHERE quiz_id=? ORDER BY question_id", (quiz_id,),
@@ -19,15 +31,26 @@ def get_quiz(quiz_id):
              "slideId": row["slide_id"]} for row in rows]
 
 
+def weak_points(results):
+    topics = {}
+    for result in results:
+        if not result["isCorrect"]:
+            topic = result["topic"]
+            topics.setdefault(topic.casefold(), topic)
+    return list(topics.values())
+
+
 def submit_quiz(session_id, body):
     validate_shared_session(body, session_id)
     student_id = required_text(body, "studentId", 80)
     quiz_id = required_text(body, "quizId", 80)
-    require_student_check_in(session_id, student_id)
     answers = body.get("answers")
     if not isinstance(answers, dict) or not answers:
         raise ValueError("answers must be a non-empty object keyed by question ID")
-    with connect() as db:
+    with closing(connect()) as db, db:
+        published = db.execute("SELECT session_id FROM session_quizzes WHERE quiz_id=?", (quiz_id,)).fetchone()
+        if published and published["session_id"] != session_id:
+            raise LookupError("quiz does not belong to this session")
         questions = db.execute(
             "SELECT question_id,choices_json,correct_answer,topic,slide_id FROM quiz_questions "
             "WHERE quiz_id=? ORDER BY question_id", (quiz_id,),
@@ -43,18 +66,14 @@ def submit_quiz(session_id, body):
             answer = answers[question["question_id"]]
             if not isinstance(answer, str) or answer not in choices:
                 raise ValueError(f"invalid answer for {question['question_id']}")
-            results.append({"questionId": question["question_id"], "topic": question["topic"],
-                            "slideId": question["slide_id"], "answer": answer,
-                            "correctAnswer": question["correct_answer"],
+            results.append({"topic": question["topic"], "slideId": question["slide_id"],
                             "isCorrect": answer == question["correct_answer"]})
         score = sum(result["isCorrect"] for result in results)
         submitted_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-        cursor = db.execute(
+        db.execute(
             "INSERT INTO quiz_submissions(session_id,student_id,quiz_id,answers_json,results_json,score,total,submitted_at) "
             "VALUES(?,?,?,?,?,?,?,?)",
             (session_id, student_id, quiz_id, json.dumps(answers), json.dumps(results),
              score, len(results), submitted_at),
         )
-    return {"id": cursor.lastrowid, "sessionId": session_id, "studentId": student_id,
-            "quizId": quiz_id, "score": score, "total": len(results),
-            "results": results, "submittedAt": submitted_at}
+    return {"weakPoints": weak_points(results)}

@@ -3,13 +3,16 @@
 import json
 import re
 import sqlite3
+from email import policy
+from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 from .camera_events import create_camera_event
 from .check_ins import create_check_in
-from .runtime.config import HOST, MAX_REQUEST_BYTES, PORT
-from .quiz_submissions import get_quiz, submit_quiz
+from .quiz_generation import MAX_PDF_COUNT, QuizGenerationError, generate_quiz
+from .quiz_submissions import get_session_quiz, submit_quiz
+from .runtime.config import HOST, MAX_QUIZ_UPLOAD_BYTES, MAX_REQUEST_BYTES, PORT
 from .session_summary import get_session_summary
 from .sessions import create_session, require_session
 from .slide_changes import create_slide_change
@@ -27,25 +30,59 @@ class RequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(encoded)))
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.end_headers()
         self.wfile.write(encoded)
 
-    def read_json(self):
+    def read_body(self, limit):
         try:
             size = int(self.headers.get("Content-Length", "0"))
         except ValueError as exc:
             raise ValueError("invalid Content-Length") from exc
-        if size <= 0 or size > MAX_REQUEST_BYTES:
-            raise ValueError(f"request body must be between 1 and {MAX_REQUEST_BYTES} bytes")
+        if size <= 0 or size > limit:
+            raise ValueError(f"request body must be between 1 and {limit} bytes")
+        body = self.rfile.read(size)
+        if len(body) != size:
+            raise ValueError("incomplete request body")
+        return body
+
+    def read_json(self):
+        body = self.read_body(MAX_REQUEST_BYTES)
         try:
-            payload = json.loads(self.rfile.read(size))
+            payload = json.loads(body)
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             raise ValueError("request body must be valid JSON") from exc
         if not isinstance(payload, dict):
             raise ValueError("request body must be a JSON object")
         return payload
+
+    def read_quiz_pdfs(self):
+        if self.headers.get_content_type() != "multipart/form-data":
+            raise ValueError("upload PDFs as multipart/form-data")
+
+        content_type = self.headers["Content-Type"]
+        if "\r" in content_type or "\n" in content_type:
+            raise ValueError("invalid Content-Type")
+        parser = BytesParser(policy=policy.default)
+        upload = parser.parsebytes(b"Content-Type: " + content_type.encode() + b"\r\n\r\n"
+                                   + self.read_body(MAX_QUIZ_UPLOAD_BYTES))
+        if not upload.is_multipart() or upload.defects:
+            raise ValueError("invalid multipart upload")
+
+        pdfs = []
+        for part in upload.iter_parts():
+            if (part.get_content_disposition() != "form-data"
+                    or part.get_param("name", header="content-disposition") != "pdfs"
+                    or not part.get_filename()):
+                raise ValueError("use the pdfs form field for each file")
+            data = part.get_payload(decode=True)
+            if part.defects or not data or not data.startswith(b"%PDF-"):
+                raise ValueError("each uploaded file must be a PDF")
+            pdfs.append(data)
+        if not 1 <= len(pdfs) <= MAX_PDF_COUNT:
+            raise ValueError(f"upload between 1 and {MAX_PDF_COUNT} PDFs")
+        return pdfs
 
     def do_OPTIONS(self):
         self.send_json(204, {})
@@ -64,7 +101,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             validate_session_id(session_id)
             require_session(session_id)
             if resource == "quiz":
-                self.send_json(200, {"sessionId": session_id, "questions": get_quiz("qcm-01")})
+                self.send_json(200, get_session_quiz(session_id))
             else:
                 self.send_json(200, get_session_summary(session_id))
         except ValueError as exc:
@@ -83,7 +120,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": str(exc)})
             return
         match = re.fullmatch(
-            r"/sessions/([^/]+)/(camera-events|slide-events|check-ins|quiz-submissions)",
+            r"/sessions/([^/]+)/(camera-events|slide-events|check-ins|quiz|quiz-submissions)",
             urlparse(self.path).path.rstrip("/"),
         )
         if not match:
@@ -91,6 +128,9 @@ class RequestHandler(BaseHTTPRequestHandler):
             return
         session_id, resource = match.groups()
         try:
+            if resource == "quiz":
+                self.send_json(201, generate_quiz(session_id, self.read_quiz_pdfs()))
+                return
             payload = self.read_json()
             handlers = {"camera-events": create_camera_event, "slide-events": create_slide_change,
                         "check-ins": create_check_in, "quiz-submissions": submit_quiz}
@@ -104,9 +144,14 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.send_json(403, {"error": str(exc)})
         except RuntimeError as exc:
             self.send_json(503, {"error": str(exc)})
+        except QuizGenerationError as exc:
+            self.send_json(502, {"error": str(exc)})
         except sqlite3.IntegrityError:
-            label = "student already checked in" if resource == "check-ins" else "student already submitted this quiz"
-            self.send_json(409, {"error": label})
+            labels = {"check-ins": "student already checked in", "quiz-submissions": "student already submitted this quiz"}
+            if resource in labels:
+                self.send_json(409, {"error": labels[resource]})
+            else:
+                self.send_json(500, {"error": "internal server error"})
         except Exception:
             self.send_json(500, {"error": "internal server error"})
 

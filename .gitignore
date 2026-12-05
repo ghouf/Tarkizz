@@ -1,1 +1,7 @@
+# Generated camera observations and local smoke-test data
+/backend/data/camera/
+/data/camera-smoke-test/
+/data/camera-smoke-test.sqlite3*
 
+# Local backend secrets
+/.env

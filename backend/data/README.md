@@ -1,21 +1,25 @@
 # Backend data handoff
 
-This folder is reserved for the data your teammate will provide. It is intentionally empty of sample records.
+This folder receives team-provided data and generated camera observations.
 
 ## Data to provide
 
 - **Roster:** each student needs a stable `studentId` and display name. The roster is needed to calculate the class attendance rate.
 - **Quiz:** each quiz needs a `quizId`; questions need an ID, prompt, choices, correct answer, topic, and optional `slideId`. Keep correct answers for backend grading only.
 - **Slides:** slide IDs and titles used by the presenter and quiz topic links.
-- **Camera:** the camera process sends event payloads directly to the API; store only aggregate counts such as `peopleVisible` and optional `handsRaised`.
+- **Camera:** the camera process writes one `.json` file per batch to `backend/data/camera/<sessionId>/`. Each file contains a `sessionId` and an `events` array. Each observation records `timestamp`, `peopleVisible`, and `handsRaised`. The batch contains only aggregate counts and timestamps.
 - **Session code:** provide a code for check-ins. The backend reads it from `TARKIZ_SESSION_CODE`.
 
 ## Backend connection
 
-Data files can be added here after they arrive. Backend processes should continue to use their existing functions and SQLite storage rather than reading arbitrary files directly:
+When `GET /sessions/{sessionId}/summary` is requested, the backend imports completed `.json` files for that session into SQLite before calculating KPIs. It imports all observations from a valid file in one transaction and remembers imported filenames so repeated dashboard requests cannot double-count them. It also accepts older single-observation files. Treat completed files as immutable. Camera output is ignored by Git.
+
+The default path works when camera and backend run in the same checkout. Set `TARKIZ_CAMERA_DATA_DIR` to the same shared folder in both processes if they run from different locations. Use an existing session ID from `POST /sessions`. See the [camera commands](../../docs/camera-implementation.md#run-the-adapter).
+
+The backend keeps validation, storage, and calculations in the existing modules:
 
 - `backend/check_ins.py` handles check-in payloads and timestamps.
-- `backend/camera_events.py` validates and stores camera event payloads.
+- `backend/camera_events.py` validates and stores camera observations from files and API requests.
 - `backend/slide_changes.py` validates and stores slide transition payloads.
 - `backend/quiz_submissions.py` reads server-side quiz questions, grades answers, and stores submissions.
 - `backend/session_summary.py` builds the dashboard response.

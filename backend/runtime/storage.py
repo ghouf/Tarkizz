@@ -20,6 +20,10 @@ def initialize_storage():
             id INTEGER PRIMARY KEY, session_id TEXT NOT NULL, timestamp TEXT NOT NULL,
             people_visible INTEGER NOT NULL, hands_raised INTEGER
         );
+        CREATE TABLE IF NOT EXISTS camera_file_imports (
+            session_id TEXT NOT NULL, filename TEXT NOT NULL,
+            PRIMARY KEY (session_id, filename)
+        );
         CREATE TABLE IF NOT EXISTS sessions (
             session_id TEXT PRIMARY KEY, created_at TEXT NOT NULL
         );
@@ -37,6 +41,12 @@ def initialize_storage():
             topic TEXT NOT NULL, slide_id TEXT,
             PRIMARY KEY (quiz_id, question_id)
         );
+        CREATE TABLE IF NOT EXISTS session_quizzes (
+            id INTEGER PRIMARY KEY,
+            session_id TEXT NOT NULL REFERENCES sessions(session_id),
+            quiz_id TEXT NOT NULL UNIQUE
+        );
+        CREATE INDEX IF NOT EXISTS session_quizzes_by_session ON session_quizzes(session_id, id);
         CREATE TABLE IF NOT EXISTS quiz_submissions (
             id INTEGER PRIMARY KEY, session_id TEXT NOT NULL, student_id TEXT NOT NULL,
             quiz_id TEXT NOT NULL, answers_json TEXT NOT NULL, results_json TEXT NOT NULL,

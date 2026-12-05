@@ -22,13 +22,3 @@ def require_session(session_id):
         row = db.execute("SELECT 1 FROM sessions WHERE session_id=?", (session_id,)).fetchone()
     if row is None:
         raise LookupError("sessionId does not exist; create a session first")
-
-
-def require_student_check_in(session_id, student_id):
-    with connect() as db:
-        row = db.execute(
-            "SELECT 1 FROM check_ins WHERE session_id=? AND student_id=?",
-            (session_id, student_id),
-        ).fetchone()
-    if row is None:
-        raise PermissionError("student must check in before submitting the quiz")
